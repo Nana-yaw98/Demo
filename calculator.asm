@@ -256,11 +256,35 @@ get_two_numbers:
 
 ; Function to read input from user
 read_input:
+    ; Clear the input buffer first
+    mov rdi, input_buffer
+    mov rcx, 32
+    xor al, al
+clear_buffer:
+    mov [rdi], al
+    inc rdi
+    dec rcx
+    jnz clear_buffer
+    
+    ; Read input
     mov rax, 0          ; sys_read
     mov rdi, 0          ; stdin
     mov rsi, input_buffer
     mov rdx, 32
     syscall
+    
+    ; Ensure null termination
+    ; rax contains number of bytes read
+    cmp rax, 0
+    jle read_input_done
+    mov rsi, input_buffer
+    add rsi, rax        ; Point to after last read byte
+    dec rsi             ; Point to last read byte
+    cmp byte [rsi], 10  ; Check if last byte is newline
+    jne read_input_done
+    mov byte [rsi], 0   ; Replace newline with null terminator
+    
+read_input_done:
     ret
 
 ; Function to convert string to integer
@@ -269,6 +293,7 @@ string_to_int:
     mov rax, 0          ; Result
     mov rbx, 10         ; Base
     mov rcx, 0          ; Sign flag (0 = positive)
+    mov r8, 0           ; Character counter for safety
     
     ; Check for negative sign
     cmp byte [rsi], '-'
@@ -277,6 +302,10 @@ string_to_int:
     mov rcx, 1          ; Set negative flag
     
 convert_loop:
+    ; Safety check - limit to 20 characters max
+    cmp r8, 20
+    jae convert_done
+    
     movzx rdx, byte [rsi]
     cmp rdx, 10         ; Check for newline
     je convert_done
@@ -291,6 +320,7 @@ convert_loop:
     imul rax, rbx
     add rax, rdx
     inc rsi
+    inc r8              ; Increment character counter
     jmp convert_loop
     
 convert_done:
@@ -390,8 +420,13 @@ binary_next:
 binary_to_int:
     mov rsi, input_buffer
     mov rax, 0          ; Result
+    mov r8, 0           ; Character counter for safety
     
 binary_convert_loop:
+    ; Safety check - limit to 64 characters max for binary
+    cmp r8, 64
+    jae binary_convert_done
+    
     movzx rdx, byte [rsi]
     cmp rdx, 10         ; Newline
     je binary_convert_done
@@ -413,6 +448,7 @@ binary_one:
     
 binary_continue:
     inc rsi
+    inc r8              ; Increment character counter
     jmp binary_convert_loop
     
 binary_convert_done:
